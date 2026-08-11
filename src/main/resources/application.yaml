@@ -1,0 +1,103 @@
+spring:
+  application:
+    name: football-team-service
+
+  docker:
+    compose:
+      lifecycle-management: start-only
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  cache:
+    cache-names: teams,team,teamPlayers,playerStats
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+  rabbitmq:
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 500ms
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 8000
+    consumer:
+      group-id: football-es-projector
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+app:
+  outbox:
+    relay:
+      enabled: true
+
+  squad:
+    rules:
+      SENIOR:
+        max-players: 18
+        max-foreign: 6
+        max-goalkeepers: 2
+      RESERVE_U21:
+        max-players: 22
+        max-foreign: 4
+        max-goalkeepers: 3
+
+logging:
+  file:
+    name: logs/football-team-service.json
+  structured:
+    format:
+      file: ecs
+    ecs:
+      service:
+        name: ${spring.application.name}
+        version: '@project.version@'
+        environment: local
+  pattern:
+    console: '%d{HH:mm:ss.SSS} %-5level [%X{correlationId:-________}] %logger{36} - %msg%n'
+  level:
+    root: info
+    com.omerfarukteam.footballteamservice: info
+    org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: error
+    org.apache.kafka.common.config.AbstractConfig: warn
+    org.apache.kafka.common.utils.AppInfoParser: warn
+    org.apache.kafka.common.telemetry: warn
+    org.apache.kafka.clients.NetworkClient: warn
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,loggers
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        "[http.server.requests]": true
+      slo:
+        "[http.server.requests]": 50ms,100ms,250ms,500ms,1s,2s
