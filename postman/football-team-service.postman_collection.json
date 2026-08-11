@@ -1,0 +1,260 @@
+{
+  "info": {
+    "name": "Football Team Service",
+    "description": "Case study — football club/team/player management as an event-driven modular monolith.\n\nSquad rules: max 18 players, 6 foreign, 2 goalkeepers (SENIOR).\n\nSuggested order: Clubs -> Teams -> Players -> Seasons & Matches -> Statistics -> Transfers -> Search.\nIds captured from earlier responses are stored in collection variables automatically.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "clubId", "value": "1" },
+    { "key": "teamId", "value": "1" },
+    { "key": "teamBId", "value": "2" },
+    { "key": "playerId", "value": "1" },
+    { "key": "seasonId", "value": "1" },
+    { "key": "matchId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1 — Clubs",
+      "item": [
+        {
+          "name": "Create club",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('clubId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/clubs", "host": ["{{baseUrl}}"], "path": ["api", "clubs"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Galatasaray\",\n  \"foundedYear\": 1905,\n  \"country\": \"TR\",\n  \"city\": \"Istanbul\"\n}"
+            },
+            "description": "country is ISO 3166-1 alpha-2. It is what makes a player 'foreign' — the flag is never stored, it is derived from nationality != club.country."
+          }
+        },
+        {
+          "name": "List clubs (paged)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/clubs?page=0&size=20",
+              "host": ["{{baseUrl}}"], "path": ["api", "clubs"],
+              "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "20" }]
+            }
+          }
+        },
+        { "name": "Get club", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/clubs/{{clubId}}", "host": ["{{baseUrl}}"], "path": ["api", "clubs", "{{clubId}}"] } } },
+        { "name": "Delete club (soft)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/clubs/{{clubId}}", "host": ["{{baseUrl}}"], "path": ["api", "clubs", "{{clubId}}"] }, "description": "Soft delete: the row stays, active becomes false, and teams/players cascade to inactive." } },
+        { "name": "Reactivate club", "request": { "method": "POST", "url": { "raw": "{{baseUrl}}/api/clubs/{{clubId}}/reactivate", "host": ["{{baseUrl}}"], "path": ["api", "clubs", "{{clubId}}", "reactivate"] } } }
+      ]
+    },
+    {
+      "name": "2 — Teams",
+      "item": [
+        {
+          "name": "Create team (A)",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) { pm.collectionVariables.set('teamId', pm.response.json().id); }"] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/teams", "host": ["{{baseUrl}}"], "path": ["api", "teams"] },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Galatasaray A\",\n  \"category\": \"SENIOR\",\n  \"clubId\": {{clubId}}\n}" },
+            "description": "category drives the rules: SENIOR = 18/6/2, RESERVE_U21 = 22/4/3, anything not configured has NO rules."
+          }
+        },
+        {
+          "name": "Create team (B) — transfer destination",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) { pm.collectionVariables.set('teamBId', pm.response.json().id); }"] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/teams", "host": ["{{baseUrl}}"], "path": ["api", "teams"] },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Galatasaray B\",\n  \"category\": \"SENIOR\",\n  \"clubId\": {{clubId}}\n}" }
+          }
+        },
+        { "name": "List teams (paged, cached)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/teams?page=0&size=20", "host": ["{{baseUrl}}"], "path": ["api", "teams"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "20" }] }, "description": "Cached in Redis. Send it twice — the second call is served from cache. Query count does not grow with the number of teams (N+1 regression is locked by a test)." } },
+        { "name": "Get team", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/teams/{{teamId}}", "host": ["{{baseUrl}}"], "path": ["api", "teams", "{{teamId}}"] } } },
+        {
+          "name": "Update team",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/teams/{{teamId}}", "host": ["{{baseUrl}}"], "path": ["api", "teams", "{{teamId}}"] },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Galatasaray A Squad\",\n  \"category\": \"SENIOR\",\n  \"clubId\": {{clubId}}\n}" }
+          }
+        },
+        { "name": "Players of a team", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/teams/{{teamId}}/players", "host": ["{{baseUrl}}"], "path": ["api", "teams", "{{teamId}}", "players"] }, "description": "Deliberately NOT paged: a squad is at most 18 by rule." } },
+        { "name": "Top scorers", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/teams/{{teamId}}/top-scorers", "host": ["{{baseUrl}}"], "path": ["api", "teams", "{{teamId}}", "top-scorers"] } } },
+        { "name": "Delete team (soft)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/teams/{{teamId}}", "host": ["{{baseUrl}}"], "path": ["api", "teams", "{{teamId}}"] } } },
+        { "name": "Reactivate team", "request": { "method": "POST", "url": { "raw": "{{baseUrl}}/api/teams/{{teamId}}/reactivate", "host": ["{{baseUrl}}"], "path": ["api", "teams", "{{teamId}}", "reactivate"] } } }
+      ]
+    },
+    {
+      "name": "3 — Players",
+      "item": [
+        {
+          "name": "Add player (foreign)",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) { pm.collectionVariables.set('playerId', pm.response.json().id); }"] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/teams/{{teamId}}/players", "host": ["{{baseUrl}}"], "path": ["api", "teams", "{{teamId}}", "players"] },
+            "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Mauro\",\n  \"lastName\": \"Icardi\",\n  \"nationalId\": null,\n  \"birthDate\": \"1993-02-19\",\n  \"nationality\": \"AR\",\n  \"position\": \"FORWARD\",\n  \"shirtNumber\": 9,\n  \"addresses\": [\n    {\n      \"type\": \"HOME\",\n      \"street\": \"Bagdat Cd 1\",\n      \"city\": \"Istanbul\",\n      \"district\": \"Kadikoy\",\n      \"country\": \"TR\",\n      \"postalCode\": \"34000\"\n    }\n  ]\n}" },
+            "description": "nationality AR vs club country TR -> the response comes back with foreign: true. Nothing stores that flag."
+          }
+        },
+        {
+          "name": "Add player — RULE VIOLATION (3rd goalkeeper) -> 409",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/teams/{{teamId}}/players", "host": ["{{baseUrl}}"], "path": ["api", "teams", "{{teamId}}", "players"] },
+            "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Third\",\n  \"lastName\": \"Keeper\",\n  \"nationality\": \"TR\",\n  \"position\": \"GOALKEEPER\",\n  \"shirtNumber\": 25\n}" },
+            "description": "Add two goalkeepers first, then send this. Returns 409 with an RFC 7807 ProblemDetail body and increments football_squad_rule_violations_total{rule=\"max_goalkeepers\"}."
+          }
+        },
+        { "name": "Get player", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/players/{{playerId}}", "host": ["{{baseUrl}}"], "path": ["api", "players", "{{playerId}}"] } } },
+        {
+          "name": "Update — addresses OMITTED (leave untouched)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/players/{{playerId}}", "host": ["{{baseUrl}}"], "path": ["api", "players", "{{playerId}}"] },
+            "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Mauro\",\n  \"lastName\": \"Icardi\",\n  \"nationality\": \"AR\",\n  \"position\": \"FORWARD\",\n  \"shirtNumber\": 99\n}" },
+            "description": "Only the shirt number changes. Addresses are not sent, so they are left alone — you should not have to send an address to change a shirt number."
+          }
+        },
+        {
+          "name": "Update — addresses [] (clear all)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/players/{{playerId}}", "host": ["{{baseUrl}}"], "path": ["api", "players", "{{playerId}}"] },
+            "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Mauro\",\n  \"lastName\": \"Icardi\",\n  \"nationality\": \"AR\",\n  \"position\": \"FORWARD\",\n  \"shirtNumber\": 99,\n  \"addresses\": []\n}" },
+            "description": "An explicit empty list deletes every address. This is why the field is not required: null and [] must mean different things."
+          }
+        },
+        {
+          "name": "Update — addresses [ ... ] (replace)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/players/{{playerId}}", "host": ["{{baseUrl}}"], "path": ["api", "players", "{{playerId}}"] },
+            "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Mauro\",\n  \"lastName\": \"Icardi\",\n  \"nationality\": \"AR\",\n  \"position\": \"FORWARD\",\n  \"shirtNumber\": 99,\n  \"addresses\": [\n    {\n      \"type\": \"HOME\",\n      \"street\": \"Yeni Sk 5\",\n      \"city\": \"Izmir\",\n      \"district\": \"Konak\",\n      \"country\": \"TR\",\n      \"postalCode\": \"35000\"\n    }\n  ]\n}" },
+            "description": "Whole-list semantics: the list you send IS the set of addresses. An address is a value object with no id, so 'update address #2' is not an operation that exists."
+          }
+        },
+        { "name": "Delete player (soft)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/players/{{playerId}}", "host": ["{{baseUrl}}"], "path": ["api", "players", "{{playerId}}"] } } },
+        { "name": "Reactivate player", "request": { "method": "POST", "url": { "raw": "{{baseUrl}}/api/players/{{playerId}}/reactivate", "host": ["{{baseUrl}}"], "path": ["api", "players", "{{playerId}}", "reactivate"] } } }
+      ]
+    },
+    {
+      "name": "4 — Transfers & history",
+      "item": [
+        {
+          "name": "Transfer player to team B",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/players/{{playerId}}/transfer", "host": ["{{baseUrl}}"], "path": ["api", "players", "{{playerId}}", "transfer"] },
+            "body": { "mode": "raw", "raw": "{\n  \"toTeamId\": {{teamBId}},\n  \"type\": \"PERMANENT\",\n  \"transferDate\": \"2026-08-10\",\n  \"fee\": 8500000,\n  \"currency\": \"EUR\"\n}" },
+            "description": "Squad rules are enforced on the DESTINATION team. type: PERMANENT | LOAN | FREE | RETURN_FROM_LOAN."
+          }
+        },
+        { "name": "Player history (spells)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/players/{{playerId}}/history", "host": ["{{baseUrl}}"], "path": ["api", "players", "{{playerId}}", "history"] }, "description": "After a transfer there are two spells: the first closed with an endDate, the second active. History is modelled, not audited." } }
+      ]
+    },
+    {
+      "name": "5 — Seasons & matches",
+      "item": [
+        {
+          "name": "Create season",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) { pm.collectionVariables.set('seasonId', pm.response.json().id); }"] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/seasons", "host": ["{{baseUrl}}"], "path": ["api", "seasons"] },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"2025/26\",\n  \"startDate\": \"2025-08-01\",\n  \"endDate\": \"2026-05-31\"\n}" }
+          }
+        },
+        { "name": "List seasons", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/seasons", "host": ["{{baseUrl}}"], "path": ["api", "seasons"] } } },
+        {
+          "name": "Create match",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) { pm.collectionVariables.set('matchId', pm.response.json().id); }"] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/matches", "host": ["{{baseUrl}}"], "path": ["api", "matches"] },
+            "body": { "mode": "raw", "raw": "{\n  \"seasonId\": {{seasonId}},\n  \"homeTeamId\": {{teamId}},\n  \"awayTeamId\": {{teamBId}},\n  \"matchDate\": \"2025-11-01\",\n  \"homeScore\": 2,\n  \"awayScore\": 1,\n  \"competition\": \"Super Lig\"\n}" }
+          }
+        },
+        { "name": "List matches", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/matches?page=0&size=20", "host": ["{{baseUrl}}"], "path": ["api", "matches"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "20" }] } } },
+        { "name": "Match detail", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/matches/{{matchId}}", "host": ["{{baseUrl}}"], "path": ["api", "matches", "{{matchId}}"] } } },
+        {
+          "name": "Record match performance",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/matches/{{matchId}}/appearances", "host": ["{{baseUrl}}"], "path": ["api", "matches", "{{matchId}}", "appearances"] },
+            "body": { "mode": "raw", "raw": "{\n  \"playerId\": {{playerId}},\n  \"teamId\": {{teamId}},\n  \"minutesPlayed\": 90,\n  \"starting\": true,\n  \"position\": \"FORWARD\",\n  \"attacking\": { \"goals\": 2, \"assists\": 1, \"shots\": 6, \"shotsOnTarget\": 4, \"keyPasses\": 3 },\n  \"defensive\": { \"tackles\": 1, \"interceptions\": 0, \"clearances\": 0, \"blocks\": 0, \"duelsWon\": 4 },\n  \"goalkeeping\": { \"saves\": 0, \"goalsConceded\": 0, \"cleanSheet\": false, \"punches\": 0 },\n  \"discipline\": { \"yellowCards\": 1, \"redCards\": 0, \"fouls\": 2 }\n}" },
+            "description": "teamId is stored ON the appearance. That is what keeps 'goals scored at that club' correct after a transfer. Recording the same player twice for one match returns 409."
+          }
+        },
+        { "name": "Appearances of a match", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/matches/{{matchId}}/appearances", "host": ["{{baseUrl}}"], "path": ["api", "matches", "{{matchId}}", "appearances"] } } }
+      ]
+    },
+    {
+      "name": "6 — Statistics",
+      "item": [
+        { "name": "Player totals (all time)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/players/{{playerId}}/stats", "host": ["{{baseUrl}}"], "path": ["api", "players", "{{playerId}}", "stats"] }, "description": "Nothing is stored as a total — these are SUM aggregates over MatchAppearance rows, computed at query time." } },
+        { "name": "Player totals AT TEAM A (survives the transfer)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/players/{{playerId}}/stats?teamId={{teamId}}", "host": ["{{baseUrl}}"], "path": ["api", "players", "{{playerId}}", "stats"], "query": [{ "key": "teamId", "value": "{{teamId}}" }] }, "description": "Run this AFTER the transfer: the goals scored for team A are still there. If totals had been stored on Player, the transfer would have corrupted history." } },
+        { "name": "Player appearances (paged)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/players/{{playerId}}/appearances?page=0&size=20", "host": ["{{baseUrl}}"], "path": ["api", "players", "{{playerId}}", "appearances"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "20" }] } } }
+      ]
+    },
+    {
+      "name": "7 — Search (Elasticsearch)",
+      "item": [
+        { "name": "Search players", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/players/search?q=icardi&size=50", "host": ["{{baseUrl}}"], "path": ["api", "players", "search"], "query": [{ "key": "q", "value": "icardi" }, { "key": "nationality", "value": "", "disabled": true }, { "key": "position", "value": "", "disabled": true }, { "key": "size", "value": "50" }] }, "description": "The index is a projection kept in sync by the event pipeline (outbox -> Kafka -> consumer). Roughly 2 s after a change it reflects the new state — nobody calls reindex by hand." } },
+        { "name": "Rebuild index from the database", "request": { "method": "POST", "url": { "raw": "{{baseUrl}}/api/players/reindex", "host": ["{{baseUrl}}"], "path": ["api", "players", "reindex"] }, "description": "The index is derived data — it can always be rebuilt from PostgreSQL. Deletes and recreates the index, so orphan documents are removed too." } }
+      ]
+    },
+    {
+      "name": "8 — Actuator",
+      "item": [
+        { "name": "Health", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/actuator/health", "host": ["{{baseUrl}}"], "path": ["actuator", "health"] } } },
+        { "name": "Prometheus metrics", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/actuator/prometheus", "host": ["{{baseUrl}}"], "path": ["actuator", "prometheus"] }, "description": "Business metrics live here: football_players_added_total, football_squad_rule_violations_total{rule}, football_outbox_pending." } },
+        {
+          "name": "Raise log level without a restart",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/actuator/loggers/com.omerfarukteam.footballteamservice", "host": ["{{baseUrl}}"], "path": ["actuator", "loggers", "com.omerfarukteam.footballteamservice"] },
+            "body": { "mode": "raw", "raw": "{\n  \"configuredLevel\": \"DEBUG\"\n}" },
+            "description": "Restarting to enable DEBUG destroys the state that produced the bug. Send {\"configuredLevel\": null} to reset."
+          }
+        }
+      ]
+    }
+  ]
+}
