@@ -1,0 +1,24 @@
+filebeat.inputs:
+  - type: filestream
+    id: football-app-logs
+    enabled: true
+    paths:
+      - /app-logs/*.json
+    parsers:
+      - ndjson:
+          target: ""
+          overwrite_keys: true
+          add_error_key: true
+          expand_keys: true
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+  index: "app-logs-%{+yyyy.MM.dd}"
+
+setup.template.name: "app-logs"
+setup.template.pattern: "app-logs-*"
+setup.ilm.enabled: false
+
+setup.dashboards.enabled: false
+
+logging.level: warning
